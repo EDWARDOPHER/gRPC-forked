@@ -132,7 +132,7 @@ type Server struct {
 	// conns contains all active server transports. It is a map keyed on a
 	// listener address with the value being the set of active transports
 	// belonging to that listener.
-	conns    map[string]map[transport.ServerTransport]bool
+	conns    map[string]map[transport.ServerTransport]bool // client 连接池
 	serve    bool
 	drain    bool
 	cv       *sync.Cond              // signaled when connections close for GracefulStop
@@ -142,7 +142,7 @@ type Server struct {
 	quit               *grpcsync.Event
 	done               *grpcsync.Event
 	channelzRemoveOnce sync.Once
-	serveWG            sync.WaitGroup // counts active Serve goroutines for Stop/GracefulStop
+	serveWG            sync.WaitGroup // counts active Serve goroutines for Stop/GracefulStop		-> 我可以理解为gRPC可以启动一个Server, Server可以启动多个goroutines, 因此需要一个serveWG监听所有goroutines
 	handlersWG         sync.WaitGroup // counts active method handler goroutines
 
 	channelz *channelz.Server
@@ -872,6 +872,7 @@ func (s *Server) Serve(lis net.Listener) error {
 	s.mu.Lock()
 	s.printf("serving")
 	s.serve = true
+	// s.lis在NewServer就已经完成了初始化，这里应该是为了避免Server停止后仍调用Serve, Stop/GracefulStop会将lis置nil
 	if s.lis == nil {
 		// Serve called after Stop or GracefulStop.
 		s.mu.Unlock()
@@ -879,6 +880,7 @@ func (s *Server) Serve(lis net.Listener) error {
 		return ErrServerStopped
 	}
 
+	// 同一个Server可以启动多个Serve goroutines, 目的是监听不同端口的请求
 	s.serveWG.Add(1)
 	defer func() {
 		s.serveWG.Done()
@@ -888,6 +890,7 @@ func (s *Server) Serve(lis net.Listener) error {
 		}
 	}()
 
+	// 创建新的socket
 	ls := &listenSocket{
 		Listener: lis,
 		channelz: channelz.RegisterSocket(&channelz.Socket{
@@ -900,6 +903,7 @@ func (s *Server) Serve(lis net.Listener) error {
 	}
 	s.lis[ls] = true
 
+	// Serve结束时删除当前监听端口
 	defer func() {
 		s.mu.Lock()
 		if s.lis != nil && s.lis[ls] {
@@ -913,6 +917,7 @@ func (s *Server) Serve(lis net.Listener) error {
 	channelz.Info(logger, ls.channelz, "ListenSocket created")
 
 	var tempDelay time.Duration // how long to sleep on accept failure
+	// Serve核心代码
 	for {
 		rawConn, err := lis.Accept()
 		if err != nil {
@@ -954,7 +959,7 @@ func (s *Server) Serve(lis net.Listener) error {
 		//
 		// Make sure we account for the goroutine so GracefulStop doesn't nil out
 		// s.conns before this conn can be added.
-		s.serveWG.Add(1)
+		s.serveWG.Add(1) // 这里必须addGroup因为Serve可能在handler之前结束
 		go func() {
 			s.handleRawConn(lis.Addr().String(), rawConn)
 			s.serveWG.Done()

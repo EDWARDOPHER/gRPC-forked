@@ -63,7 +63,7 @@ func main() {
 	}
 	defer lis.Close()
 
-	cf, err := os.Create("/tmp/" + *testName + ".cpu")
+	cf, err := os.Create("/tmp/" + *testName + ".cpu") // cpu 性能分析
 	if err != nil {
 		logger.Fatalf("Failed to create file: %v", err)
 	}
@@ -82,7 +82,7 @@ func main() {
 	cpu := time.Duration(syscall.GetCPUTime() - cpuBeg)
 	stop()
 	pprof.StopCPUProfile()
-	mf, err := os.Create("/tmp/" + *testName + ".mem")
+	mf, err := os.Create("/tmp/" + *testName + ".mem") // 内存 性能分析
 	if err != nil {
 		logger.Fatalf("Failed to create file: %v", err)
 	}

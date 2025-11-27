@@ -270,7 +270,7 @@ func StartServer(info ServerInfo, opts ...grpc.ServerOption) func() {
 	default:
 		logger.Fatalf("failed to StartServer, unknown Type: %v", info.Type)
 	}
-	go s.Serve(info.Listener)
+	go s.Serve(info.Listener) // server启动的 main entry
 	return func() {
 		s.Stop()
 	}
