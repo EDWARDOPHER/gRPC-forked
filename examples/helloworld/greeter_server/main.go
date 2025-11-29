@@ -27,6 +27,7 @@ import (
 	"net"
 
 	"google.golang.org/grpc"
+	_ "google.golang.org/grpc/encoding/json" // 注册 JSON codec
 	pb "google.golang.org/grpc/examples/helloworld/helloworld"
 )
 

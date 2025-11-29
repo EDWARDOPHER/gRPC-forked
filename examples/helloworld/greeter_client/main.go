@@ -27,6 +27,7 @@ import (
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
+	_ "google.golang.org/grpc/encoding/json" // 注册 JSON codec
 	pb "google.golang.org/grpc/examples/helloworld/helloworld"
 )
 
@@ -42,7 +43,9 @@ var (
 func main() {
 	flag.Parse()
 	// Set up a connection to the server.
+	//
 	conn, err := grpc.NewClient(*addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	// conn, err := grpc.NewClient(*addr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithDefaultCallOptions(grpc.CallContentSubtype("json")))
 	if err != nil {
 		log.Fatalf("did not connect: %v", err)
 	}

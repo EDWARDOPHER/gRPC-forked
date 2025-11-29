@@ -161,6 +161,7 @@ type ClientStream interface {
 //
 // If none of the above happen, a goroutine and a context will be leaked, and grpc
 // will not call the optionally-configured stats handler with a stats.End message.
+// ？ 创建client连接，这个函数执行完也只是初始化操作，未进行连接操作
 func (cc *ClientConn) NewStream(ctx context.Context, desc *StreamDesc, method string, opts ...CallOption) (ClientStream, error) {
 	// allow interceptor to see all applicable call options, which means those
 	// configured as defaults from dial option as well as per-call options
@@ -179,6 +180,7 @@ func NewClientStream(ctx context.Context, desc *StreamDesc, cc *ClientConn, meth
 
 var emptyMethodConfig = serviceconfig.MethodConfig{}
 
+// 建立一个新连接，
 func newClientStream(ctx context.Context, desc *StreamDesc, cc *ClientConn, method string, opts ...CallOption) (_ ClientStream, err error) {
 	// Start tracking the RPC for idleness purposes. This is where a stream is
 	// created for both streaming and unary RPCs, and hence is a good place to
@@ -354,6 +356,8 @@ func newClientStreamWithParams(ctx context.Context, desc *StreamDesc, cc *Client
 
 	// Pick the transport to use and create a new stream on the transport.
 	// Assign cs.attempt upon success.
+	// 负载均衡，选择一个transport，创建一个新stream
+	// 这部分需要重点看，网络连接的处理就在这进行
 	op := func(a *csAttempt) error {
 		if err := a.getTransport(); err != nil {
 			return err
@@ -409,6 +413,7 @@ func newClientStreamWithParams(ctx context.Context, desc *StreamDesc, cc *Client
 }
 
 // newAttemptLocked creates a new csAttempt without a transport or stream.
+// csAttempt的首次创建，未进行网络连接操作
 func (cs *clientStream) newAttemptLocked(isTransparent bool) (*csAttempt, error) {
 	if err := cs.ctx.Err(); err != nil {
 		return nil, toRPCErr(err)
@@ -470,6 +475,7 @@ func (cs *clientStream) newAttemptLocked(isTransparent bool) (*csAttempt, error)
 	}, nil
 }
 
+// transport在这进行选择
 func (a *csAttempt) getTransport() error {
 	cs := a.cs
 
@@ -615,7 +621,7 @@ type csAttempt struct {
 	// trInfo may be nil (if EnableTracing is false).
 	// trInfo.tr is set when created (if EnableTracing is true),
 	// and cleared when the finish method is called.
-	trInfo *traceInfo
+	trInfo *traceInfo // lxyTODO: 干嘛用的？
 
 	statsHandler stats.Handler
 	beginTime    time.Time
@@ -901,6 +907,7 @@ func (cs *clientStream) bufferForRetryLocked(sz int, op func(a *csAttempt) error
 	cs.replayBuffer = append(cs.replayBuffer, replayOp{op: op, cleanup: cleanup})
 }
 
+// lxyTODO: gRPC client调用的实际入口, 不确定是不是唯一入口
 func (cs *clientStream) SendMsg(m any) (err error) {
 	defer func() {
 		if err != nil && err != io.EOF {
@@ -920,6 +927,7 @@ func (cs *clientStream) SendMsg(m any) (err error) {
 	}
 
 	// load hdr, payload, data
+	// header, uncompressed data, compressed data, payload format, error
 	hdr, data, payload, pf, err := prepareMsg(m, cs.codec, cs.compressorV0, cs.compressorV1, cs.cc.dopts.copts.BufferPool)
 	if err != nil {
 		return err
@@ -1850,15 +1858,16 @@ func MethodFromServerStream(stream ServerStream) (string, bool) {
 // false can lead to undefined behavior.
 func prepareMsg(m any, codec baseCodec, cp Compressor, comp encoding.Compressor, pool mem.BufferPool) (hdr []byte, data, payload mem.BufferSlice, pf payloadFormat, err error) {
 	if preparedMsg, ok := m.(*PreparedMsg); ok {
+		// 如果m是PreparedMsg类型，则直接返回preparedMsg的hdr, encodedData, payload, pf
 		return preparedMsg.hdr, preparedMsg.encodedData, preparedMsg.payload, preparedMsg.pf, nil
 	}
 	// The input interface is not a prepared msg.
 	// Marshal and Compress the data at this point
-	data, err = encode(codec, m)
+	data, err = encode(codec, m) // 序列化
 	if err != nil {
 		return nil, nil, nil, 0, err
 	}
-	compData, pf, err := compress(data, cp, comp, pool)
+	compData, pf, err := compress(data, cp, comp, pool) // 压缩
 	if err != nil {
 		data.Free()
 		return nil, nil, nil, 0, err

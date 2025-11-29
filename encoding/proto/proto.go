@@ -64,7 +64,7 @@ func (c *codecV2) Marshal(v any) (data mem.BufferSlice, err error) {
 	marshalOptions := proto.MarshalOptions{UseCachedSize: true}
 
 	if mem.IsBelowBufferPoolingThreshold(size) {
-		buf, err := marshalOptions.Marshal(vv)
+		buf, err := marshalOptions.Marshal(vv) // 实际序列化函数
 		if err != nil {
 			return nil, err
 		}
@@ -72,7 +72,7 @@ func (c *codecV2) Marshal(v any) (data mem.BufferSlice, err error) {
 	} else {
 		pool := mem.DefaultBufferPool()
 		buf := pool.Get(size)
-		if _, err := marshalOptions.MarshalAppend((*buf)[:0], vv); err != nil {
+		if _, err := marshalOptions.MarshalAppend((*buf)[:0], vv); err != nil { // 实际序列化函数
 			pool.Put(buf)
 			return nil, err
 		}

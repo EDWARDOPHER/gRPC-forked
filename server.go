@@ -1041,6 +1041,7 @@ func (s *Server) newHTTP2Transport(c net.Conn) transport.ServerTransport {
 }
 
 func (s *Server) serveStreams(ctx context.Context, st transport.ServerTransport, rawConn net.Conn) {
+	// 配置上下文信息， 这里的上下文可能指的是什么
 	ctx = transport.SetConnection(ctx, rawConn)
 	ctx = peer.NewContext(ctx, st.Peer())
 	if s.statsHandler != nil {
@@ -1048,6 +1049,7 @@ func (s *Server) serveStreams(ctx context.Context, st transport.ServerTransport,
 			RemoteAddr: st.Peer().Addr,
 			LocalAddr:  st.Peer().LocalAddr,
 		})
+		// stats handler: 用于处理
 		s.statsHandler.HandleConn(ctx, &stats.ConnBegin{})
 	}
 

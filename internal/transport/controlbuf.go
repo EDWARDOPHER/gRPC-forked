@@ -588,6 +588,7 @@ const minBatchSize = 1000
 // Upon exiting, if the error causing the exit is not an I/O error, run()
 // flushes the underlying connection.  The connection is always left open to
 // allow different closing behavior on the client and server.
+// 实际发送数据的入口
 func (l *loopyWriter) run() (err error) {
 	defer func() {
 		if l.logger.V(logLevel) {

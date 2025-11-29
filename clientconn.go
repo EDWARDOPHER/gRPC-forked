@@ -129,6 +129,8 @@ func (dcs *defaultConfigSelector) SelectConfig(rpcInfo iresolver.RPCInfo) (*ires
 // is not a registered name resolver.  The default resolver is "dns" but can be
 // overridden using the resolver package's SetDefaultScheme.
 //
+// 采用不同解析器的原因是存在同样的服务部署在不同的服务器上，可能需要做负载均衡
+//
 // Examples:
 //
 //   - "foo.googleapis.com:8080"
@@ -143,6 +145,9 @@ func (dcs *defaultConfigSelector) SelectConfig(rpcInfo iresolver.RPCInfo) (*ires
 // The DialOptions returned by WithBlock, WithTimeout,
 // WithReturnConnectionError, and FailOnNonTempDialError are ignored by this
 // function.
+
+// lxyTODO: options有哪些作用
+// 一整个NewClient都只做了初始化工作，未进行连接操作
 func NewClient(target string, opts ...DialOption) (conn *ClientConn, err error) {
 	cc := &ClientConn{
 		target: target,
@@ -150,11 +155,12 @@ func NewClient(target string, opts ...DialOption) (conn *ClientConn, err error) 
 		dopts:  defaultDialOptions(),
 	}
 
-	cc.retryThrottler.Store((*retryThrottler)(nil))
-	cc.safeConfigSelector.UpdateConfigSelector(&defaultConfigSelector{nil})
-	cc.ctx, cc.cancel = context.WithCancel(context.Background())
+	cc.retryThrottler.Store((*retryThrottler)(nil))                         // 初始化重试器
+	cc.safeConfigSelector.UpdateConfigSelector(&defaultConfigSelector{nil}) // 初始化配置选择器
+	cc.ctx, cc.cancel = context.WithCancel(context.Background())            // 初始化上下文
 
 	// Apply dial options.
+	// check globalDialOptions是否被禁用
 	disableGlobalOpts := false
 	for _, opt := range opts {
 		if _, ok := opt.(*disableGlobalDialOptions); ok {
@@ -182,6 +188,7 @@ func NewClient(target string, opts ...DialOption) (conn *ClientConn, err error) 
 		opt.DialOptionForTarget(cc.parsedTarget.URL).apply(&cc.dopts)
 	}
 
+	// 链式组装拦截器
 	chainUnaryClientInterceptors(cc)
 	chainStreamClientInterceptors(cc)
 
@@ -630,8 +637,8 @@ type ClientConn struct {
 	// require cc.mu to be held to access them.
 	csMgr              *connectivityStateManager
 	pickerWrapper      *pickerWrapper
-	safeConfigSelector iresolver.SafeConfigSelector
-	retryThrottler     atomic.Value // Updated from service config.
+	safeConfigSelector iresolver.SafeConfigSelector // lxyTODO: 干嘛用的？
+	retryThrottler     atomic.Value                 // Updated from service config. lxyTODO: 干嘛用的？
 
 	// mu protects the following fields.
 	// TODO: split mu so the same mutex isn't used for everything.

@@ -1113,7 +1113,7 @@ func (t *http2Client) write(s *ClientStream, hdr []byte, data mem.BufferSlice, o
 		}
 	}
 	data.Ref()
-	if err := t.controlBuf.put(df); err != nil {
+	if err := t.controlBuf.put(df); err != nil { // 实际发送数据的地方
 		data.Free()
 		return err
 	}

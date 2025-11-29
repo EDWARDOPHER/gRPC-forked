@@ -50,6 +50,7 @@ func newCodecV0Bridge(c Codec) baseCodec {
 	return codecV0Bridge{codec: c}
 }
 
+// 这是什么设计模式
 func newCodecV1Bridge(c encoding.Codec) encoding.CodecV2 {
 	return codecV1Bridge{
 		codecV0Bridge: codecV0Bridge{codec: c},

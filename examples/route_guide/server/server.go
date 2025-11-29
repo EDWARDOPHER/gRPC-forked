@@ -59,6 +59,10 @@ type routeGuideServer struct {
 	routeNotes map[string][]*pb.RouteNote
 }
 
+// 在Server/main.go中就提供了func的调用实现
+// 也即如果我要实现一个服务
+// 先编写proto, 生成对应的go文件
+// 然后编写对应的server/main.go, 并完成对应函数的实现
 // GetFeature returns the feature at the given point.
 func (s *routeGuideServer) GetFeature(_ context.Context, point *pb.Point) (*pb.Feature, error) {
 	for _, feature := range s.savedFeatures {
